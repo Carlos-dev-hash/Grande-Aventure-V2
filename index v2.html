@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Le Grand Défi des Explorateurs du Goût</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Comfortaa:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root { --harry-color: #fbbf24; --olivia-color: #38bdf8; --wood: #78350f; }
+        body { font-family: 'Fredoka', sans-serif; background-color: #e0f2fe; margin: 0; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+        .game-container { width: 100%; max-width: 1000px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+        .board-background { background-color: #fef3c7; border-radius: 40px; border: 12px solid var(--wood); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); position: relative; padding: 30px; }
+        .step-node { background: rgba(255, 255, 255, 0.9); border-radius: 24px; padding: 10px; text-align: center; box-shadow: 0 8px 0 rgba(0,0,0,0.1); transition: transform 0.2s; cursor: pointer; position: relative; border: 4px solid white; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between; }
+        .step-node.locked { filter: grayscale(0.8) brightness(0.9); background: #f1f5f9; }
+        .step-node .day-badge { position: absolute; top: -12px; left: -12px; background: #ef4444; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white; }
+        .pawn { width: 50px; height: 50px; position: absolute; z-index: 50; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.3)); pointer-events: none; border-radius: 50%; }
+        .modal-blur { backdrop-filter: blur(8px); background: rgba(0,0,0,0.6); }
+        .kids-button { transition: transform 0.1s; box-shadow: 0 8px 0 rgba(0,0,0,0.2); }
+        .kids-button:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body class="pb-20">
+    <div class="game-container">
+        <div class="flex flex-col items-center mb-8 gap-4">
+            <h1 class="text-4xl md:text-6xl font-black text-center text-sky-900 font-[Comfortaa]">L'ÎLE DU GOÛT</h1>
+            <div class="flex gap-2">
+                <button onclick="openParentalGate()" class="bg-white/80 px-4 py-2 rounded-full font-bold text-sky-900 border-2 border-sky-200">⚙️ Réglages</button>
+                <button onclick="confirmReset()" class="bg-rose-100 px-4 py-2 rounded-full font-bold text-rose-700 border-2 border-rose-200">🔄 Reset</button>
+            </div>
+        </div>
+        <div class="flex justify-center gap-6 mb-8">
+            <button onclick="selectPlayer('harry')" id="btn-harry" class="kids-button flex items-center gap-3 bg-amber-400 p-4 rounded-3xl border-4 border-amber-600 ring-4 ring-amber-200 scale-110">
+                <span class="text-3xl">🦁</span><span class="text-xl font-black text-amber-950">HARRY</span>
+            </button>
+            <button onclick="selectPlayer('olivia')" id="btn-olivia" class="kids-button flex items-center gap-3 bg-sky-400 p-4 rounded-3xl border-4 border-sky-600 opacity-60">
+                <span class="text-3xl">🦊</span><span class="text-xl font-black text-white">OLIVIA</span>
+            </button>
+        </div>
+        <div class="board-background grid grid-cols-2 md:grid-cols-4 gap-6" id="board"></div>
+        <div id="pawn-harry" class="pawn flex items-center justify-center bg-amber-400 border-2 border-white text-2xl">🦁</div>
+        <div id="pawn-olivia" class="pawn flex items-center justify-center bg-sky-400 border-2 border-white text-2xl">🦊</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-12">
+            <div class="bg-white/90 p-6 rounded-[2rem] border-4 border-amber-500 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="font-black text-2xl text-amber-900">🦁 HARRY</span>
+                    <span id="harry-step-text" class="bg-amber-500 text-white px-3 py-1 rounded-full text-xs font-bold uppercase">Étape 1</span>
+                </div>
+                <div class="flex flex-wrap gap-1" id="coins-harry"></div>
+            </div>
+            <div class="bg-white/90 p-6 rounded-[2rem] border-4 border-sky-500 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="font-black text-2xl text-sky-900">🦊 OLIVIA</span>
+                    <span id="olivia-step-text" class="bg-sky-500 text-white px-3 py-1 rounded-full text-xs font-bold uppercase">Étape 1</span>
+                </div>
+                <div class="flex flex-wrap gap-1" id="coins-olivia"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL MISSION -->
+    <div id="modal-mission" class="fixed inset-0 modal-blur z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-[3rem] p-8 max-w-md w-full border-8 border-amber-500 shadow-2xl text-center">
+            <h2 id="mission-date" class="text-2xl font-bold text-amber-600 mb-2"></h2>
+            <h3 id="mission-food" class="text-3xl font-black text-amber-950 mb-8"></h3>
+            <div class="flex flex-col gap-4 mb-8">
+                <button onclick="toggleMission('tasted')" id="btn-tasted" class="kids-button w-full p-6 bg-slate-100 rounded-3xl border-4 border-slate-300 flex items-center justify-between">
+                    <span class="text-4xl">😋</span><span class="text-xl font-bold">J'AI GOÛTÉ</span><div id="check-tasted" class="w-8 h-8 rounded-full border-4 border-slate-300"></div>
+                </button>
+                <button onclick="toggleMission('finished')" id="btn-finished" class="kids-button w-full p-6 bg-slate-100 rounded-3xl border-4 border-slate-300 flex items-center justify-between">
+                    <span class="text-4xl">🍽️</span><span class="text-xl font-bold">TOUT FINI</span><div id="check-finished" class="w-8 h-8 rounded-full border-4 border-slate-300"></div>
+                </button>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="closeMission()" class="flex-1 py-4 bg-slate-200 rounded-2xl font-black">RETOUR</button>
+                <button onclick="confirmMission()" class="flex-1 py-4 bg-emerald-500 rounded-2xl font-black text-white">VALIDER ! ✅</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TREASURE -->
+    <div id="modal-treasure" class="fixed inset-0 modal-blur z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-[3rem] p-10 max-w-lg w-full border-8 border-yellow-500 shadow-2xl text-center">
+            <div id="treasure-content"></div>
+            <button onclick="closeTreasure()" class="mt-8 px-10 py-4 bg-amber-900 text-white font-black rounded-2xl">RETOUR</button>
+        </div>
+    </div>
+
+    <!-- MODAL GATE & SETTINGS (Simplified) -->
+    <div id="modal-gate" class="fixed inset-0 modal-blur z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl">
+            <h3 class="font-black mb-4 uppercase">Portail Parents 🛡️</h3>
+            <div id="gate-problem" class="text-4xl font-bold mb-6"></div>
+            <input type="number" id="gate-answer" class="w-full border-4 rounded-xl p-4 text-center text-2xl mb-6">
+            <button onclick="checkGate()" class="w-full py-4 bg-sky-600 text-white font-bold rounded-xl">ENTRER</button>
+        </div>
+    </div>
+
+    <div id="modal-settings" class="fixed inset-0 modal-blur z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-2xl w-full max-h-[80vh] flex flex-col shadow-2xl">
+            <h3 class="text-2xl font-black mb-4 uppercase text-center">Programmer le Menu 🍎</h3>
+            <div id="settings-list" class="overflow-y-auto flex-grow grid grid-cols-1 gap-3 p-2 bg-slate-50 rounded-xl"></div>
+            <button onclick="saveSettings()" class="mt-6 w-full py-5 bg-emerald-500 text-white font-black rounded-2xl shadow-xl">ENREGISTRER 💾</button>
+        </div>
+    </div>
+
+    <script>
+        const APP_KEY = "explorateurs_v2_1_final";
+        let state = { harry: { pos: 1, history: [] }, olivia: { pos: 1, history: [] }, days: {}, currentPlayer: 'harry' };
+        const themes = ["⛵ Départ", "🏖️ Plage", "🌿 Jungle", "🐊 Rivière", "🌉 Pont", "🌊 Cascade", "🌳 Forêt", "🦇 Grotte", "🏔️ Montagne", "🌋 Volcan", "🏛️ Temple", "🍇 Lianes", "🦋 Papillons", "🐢 Tortues", "🗿 Ruines", "👑 TRÉSOR"];
+
+        function loadState() {
+            const saved = localStorage.getItem(APP_KEY);
+            if (saved) { state = JSON.parse(saved); } else {
+                const def = ["Fraise","Concombre","Pêche","Carotte","Melon","Brocoli","Pomme","Haricots","Abricot","Courgette","Framboise","Petit pois","Banane","Epinard","Poire","Tomate"];
+                for(let i=1; i<=16; i++){ state.days[i] = { f1: def[(i-1)%16], f2: "Légume", tasted: false, finished: false, locked: false }; }
+            }
+            renderBoard(); renderScoreCards(); updatePlayerUI();
+            setTimeout(() => { jumpPawn('harry', state.harry.pos, false); jumpPawn('olivia', state.olivia.pos, false); }, 500);
+        }
+
+        function saveState() { localStorage.setItem(APP_KEY, JSON.stringify(state)); }
+
+        function renderBoard() {
+            const board = document.getElementById('board'); board.innerHTML = '';
+            for(let i=1; i<=16; i++){
+                const day = state.days[i];
+                const node = document.createElement('div');
+                node.id = `step-${i}`;
+                node.className = `step-node ${day.locked ? 'locked' : ''}`;
+                node.innerHTML = `<div class="day-badge">${i}</div><div class="text-2xl mb-1">${themes[i-1].split(' ')[0]}</div><div class="text-[10px] font-bold uppercase text-slate-500 mb-1">${themes[i-1].split(' ')[1] || ""}</div><div class="bg-white/50 rounded-lg p-1 text-[9px] font-black text-slate-800 leading-tight">${day.f1}<br>& ${day.f2}</div>`;
+                node.onclick = () => handleStepClick(i);
+                board.appendChild(node);
+            }
+        }
+
+        function handleStepClick(i) {
+            if (i === 16) { showTreasure(); return; }
+            activeDay = i; const day = state.days[i];
+            document.getElementById('mission-date').innerText = (14 + i) + " Juillet";
+            document.getElementById('mission-food').innerText = `${day.f1} & ${day.f2}`;
+            updateMissionModalUI(); document.getElementById('modal-mission').classList.remove('hidden');
+        }
+
+        function toggleMission(type) { if(state.days[activeDay].locked) return; state.days[activeDay][type] = !state.days[activeDay][type]; updateMissionModalUI(); }
+
+        function confirmMission() {
+            const day = state.days[activeDay];
+            if (day.tasted || day.finished) {
+                day.locked = true;
+                if (state[state.currentPlayer].pos === activeDay) {
+                    state[state.currentPlayer].pos++;
+                    if(day.tasted) state[state.currentPlayer].history.push('c');
+                    if(day.finished) state[state.currentPlayer].history.push('s');
+                    jumpPawn(state.currentPlayer, state[state.currentPlayer].pos, true);
+                }
+                renderBoard(); renderScoreCards(); saveState(); closeMission();
+                confetti();
+            } else { closeMission(); }
+        }
+
+        function updateMissionModalUI() {
+            const day = state.days[activeDay];
+            const t = document.getElementById('btn-tasted'), f = document.getElementById('btn-finished');
+            t.className = day.tasted ? "kids-button w-full p-6 bg-emerald-100 rounded-3xl border-4 border-emerald-500 flex items-center justify-between" : "kids-button w-full p-6 bg-slate-100 rounded-3xl border-4 border-slate-300 flex items-center justify-between";
+            f.className = day.finished ? "kids-button w-full p-6 bg-amber-100 rounded-3xl border-4 border-amber-500 flex items-center justify-between" : "kids-button w-full p-6 bg-slate-100 rounded-3xl border-4 border-slate-300 flex items-center justify-between";
+        }
+
+        function jumpPawn(player, step, animate) {
+            const p = document.getElementById(`pawn-${player}`), t = document.getElementById(`step-${step}`);
+            if(!t) return; const rect = t.getBoundingClientRect();
+            const tx = rect.left + window.scrollX + (player === 'harry' ? 10 : 40), ty = rect.top + window.scrollY + 40;
+            if(animate) { gsap.to(p, { left: tx, top: ty, duration: 0.8, ease: "back.out(1.7)" }); } else { gsap.set(p, { left: tx, top: ty }); }
+        }
+
+        function renderScoreCards() {
+            ['harry', 'olivia'].forEach(p => {
+                const c = document.getElementById(`coins-${p}`); c.innerHTML = '';
+                for(let i=1; i<=32; i++){
+                    const d = document.createElement('div');
+                    d.className = `w-4 h-4 rounded-full border-2 ${state[p].history.length >= i ? 'bg-yellow-400 border-yellow-600' : 'bg-white border-slate-200'}`;
+                    c.appendChild(d);
+                }
+                document.getElementById(`${p}-step-text`).innerText = `Étape ${state[p].pos}`;
+            });
+        }
+
+        function selectPlayer(id) { state.currentPlayer = id; updatePlayerUI(); }
+        function updatePlayerUI() {
+            const h = document.getElementById('btn-harry'), o = document.getElementById('btn-olivia');
+            h.style.opacity = state.currentPlayer === 'harry' ? '1' : '0.6';
+            o.style.opacity = state.currentPlayer === 'olivia' ? '1' : '0.6';
+        }
+
+        function showTreasure() {
+            const p = state[state.currentPlayer]; const m = document.getElementById('modal-treasure');
+            m.classList.remove('hidden'); const prog = Math.round((p.pos / 16) * 100);
+            document.getElementById('treasure-content').innerHTML = p.pos >= 16 ? `<h2 class="text-4xl font-black mb-4">🏆 VICTOIRE !</h2><p class="text-xl">Le Trésor est à toi !</p>` : `<h2 class="text-2xl font-black mb-6">COURAGE !</h2><div class="w-full h-8 bg-slate-100 rounded-full overflow-hidden border-2 border-black"><div class="h-full bg-yellow-400" style="width:${prog}%"></div></div><p class="mt-4">Tu es à ${prog}% de l'arrivée !</p>`;
+        }
+
+        let gateR = 0;
+        function openParentalGate() { let a = Math.floor(Math.random()*10)+1, b = Math.floor(Math.random()*10)+1; gateR = a+b; document.getElementById('gate-problem').innerText = `${a} + ${b} = ?`; document.getElementById('modal-gate').classList.remove('hidden'); }
+        function checkGate() { if(parseInt(document.getElementById('gate-answer').value) === gateR) { document.getElementById('modal-gate').classList.add('hidden'); openSettings(); } else { alert("Faux !"); document.getElementById('modal-gate').classList.add('hidden'); } }
+        function openSettings() {
+            const l = document.getElementById('settings-list'); l.innerHTML = '';
+            for(let i=1; i<=16; i++){
+                const d = state.days[i]; const div = document.createElement('div');
+                div.className = "bg-white p-4 rounded-xl border-2 flex flex-col gap-2";
+                div.innerHTML = `<div class="font-black text-xs">JOUR ${i} ${d.locked ? '🔒' : ''}</div><div class="flex gap-2"><input id="s1-${i}" type="text" value="${d.f1}" ${d.locked?'disabled':''} class="flex-1 p-2 border rounded"><input id="s2-${i}" type="text" value="${d.f2}" ${d.locked?'disabled':''} class="flex-1 p-2 border rounded"></div><button onclick="state.days[${i}].locked=false;openSettings()" class="text-xs text-red-500">Déverrouiller</button>`;
+                l.appendChild(div);
+            }
+            document.getElementById('modal-settings').classList.remove('hidden');
+        }
+        function saveSettings() {
+            for(let i=1; i<=16; i++){
+                const f1 = document.getElementById(`s1-${i}`), f2 = document.getElementById(`s2-${i}`);
+                if(f1 && !f1.disabled) state.days[i].f1 = f1.value;
+                if(f2 && !f2.disabled) state.days[i].f2 = f2.value;
+            }
+            saveState(); renderBoard(); document.getElementById('modal-settings').classList.add('hidden');
+        }
+
+        function closeMission() { document.getElementById('modal-mission').classList.add('hidden'); }
+        function closeTreasure() { document.getElementById('modal-treasure').classList.add('hidden'); }
+        function confirmReset() { if(confirm("Tout effacer ?")) { localStorage.removeItem(APP_KEY); location.reload(); } }
+
+        window.onload = loadState;
+    </script>
+</body>
+</html>
